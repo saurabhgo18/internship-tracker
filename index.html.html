@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Internship Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+
+/* ── Themes ── */
+:root{
+  --bg:#ffffff;--bg2:#f5f5f4;--bg3:#eeedea;
+  --t1:#1a1a18;--t2:#5f5e5a;--t3:#888780;
+  --bl:rgba(0,0,0,0.09);--bm:rgba(0,0,0,0.18);
+  --shadow:0 4px 24px rgba(0,0,0,0.10);
+  --modal-shadow:0 16px 48px rgba(0,0,0,0.18);
+  --rm:8px;--rl:12px;
+  --body-bg:#e8e8e6;
+  --transition:background .25s,color .25s,border-color .25s,box-shadow .25s;
+}
+[data-theme="dark"]{
+  --bg:#1e1e1c;--bg2:#272724;--bg3:#2f2f2c;
+  --t1:#f0efec;--t2:#a8a7a2;--t3:#6b6a66;
+  --bl:rgba(255,255,255,0.08);--bm:rgba(255,255,255,0.16);
+  --shadow:0 4px 32px rgba(0,0,0,0.40);
+  --modal-shadow:0 20px 60px rgba(0,0,0,0.55);
+  --body-bg:#141412;
+}
+
+/* ── Base ── */
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:var(--body-bg);color:var(--t1);
+  min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:20px;
+  transition:var(--transition);
+}
+input,select,textarea,button{font-family:inherit;outline:none;transition:var(--transition);}
+input,select,textarea{
+  font-size:13px;padding:7px 10px;
+  border:1px solid var(--bl);border-radius:var(--rm);
+  background:var(--bg);color:var(--t1);
+}
+input:focus,select:focus,textarea:focus{
+  border-color:#378ADD;box-shadow:0 0 0 2px rgba(55,138,221,0.15);
+}
+button{
+  cursor:pointer;font-size:12.5px;padding:6px 12px;
+  border:1px solid var(--bl);border-radius:var(--rm);
+  background:var(--bg);color:var(--t1);
+  transition:background .15s,transform .1s,box-shadow .15s,color .15s,border-color .15s;
+}
+button:hover{background:var(--bg2);}
+button:active{transform:scale(.97);}
+.btn-primary{background:#378ADD;color:#fff;border-color:transparent;}
+.btn-primary:hover{background:#185FA5;}
+.btn-danger{background:rgba(226,75,74,.12);color:#E24B4A;border-color:transparent;}
+.btn-danger:hover{background:rgba(226,75,74,.2);}
+
+/* ── Layout ── */
+.app{
+  display:flex;min-height:620px;border-radius:var(--rl);
+  border:1px solid var(--bl);overflow:hidden;
+  width:100%;max-width:1140px;background:var(--bg);
+  box-shadow:var(--shadow);
+  animation:appIn .35s cubic-bezier(.22,.68,0,1.2) both;
+}
+@keyframes appIn{from{opacity:0;transform:translateY(12px) scale(.99);}to{opacity:1;transform:none;}}
+
+.sidebar{width:204px;min-width:204px;background:var(--bg2);border-right:1px solid var(--bl);display:flex;flex-direction:column;transition:var(--transition);}
+.logo{padding:14px 16px 8px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--t1);}
+
+.nav-item{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;margin:1px 8px;
+  border-radius:var(--rm);cursor:pointer;font-size:12.5px;color:var(--t2);
+  user-select:none;transition:background .15s,color .15s;
+}
+.nav-item:hover{background:var(--bg);color:var(--t1);}
+.nav-item.active{background:var(--bg);color:var(--t1);font-weight:500;}
+.nav-badge{margin-left:auto;background:#E24B4A;color:#fff;border-radius:20px;font-size:9px;padding:1px 5px;font-weight:600;}
+
+/* Dark mode toggle */
+.dm-toggle{
+  margin:0 12px 12px;padding:8px 10px;
+  border-radius:var(--rm);border:1px solid var(--bl);
+  background:var(--bg3);color:var(--t2);
+  display:flex;align-items:center;gap:8px;
+  cursor:pointer;font-size:12px;transition:var(--transition);
+}
+.dm-toggle:hover{background:var(--bg);color:var(--t1);}
+.dm-pill{
+  width:30px;height:17px;border-radius:20px;
+  background:var(--bg3);border:1px solid var(--bm);
+  position:relative;transition:background .25s;flex-shrink:0;
+}
+.dm-pill::after{
+  content:'';position:absolute;top:2px;left:2px;
+  width:11px;height:11px;border-radius:50%;
+  background:var(--t3);transition:transform .25s,background .25s;
+}
+[data-theme="dark"] .dm-pill{background:#378ADD;border-color:#378ADD;}
+[data-theme="dark"] .dm-pill::after{transform:translateX(13px);background:#fff;}
+
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.topbar{padding:10px 16px;border-bottom:1px solid var(--bl);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;transition:var(--transition);}
+.page{flex:1;overflow:auto;padding:14px 16px;}
+
+/* Page enter animation */
+.page-enter{animation:pgIn .22s ease both;}
+@keyframes pgIn{from{opacity:0;transform:translateX(6px);}to{opacity:1;transform:none;}}
+
+/* ── Filter bar ── */
+.filterbar{display:flex;align-items:center;gap:7px;margin-bottom:12px;flex-wrap:wrap;}
+.filterbar select{font-size:11.5px;padding:5px 8px;}
+.sort-btn{font-size:11px;padding:5px 9px;}
+.sort-btn.asc::after{content:' ↑';}
+.sort-btn.desc::after{content:' ↓';}
+.sort-btn.active-sort{background:var(--bg2);font-weight:600;}
+
+/* ── Kanban ── */
+.board{display:flex;gap:10px;overflow-x:auto;padding-bottom:12px;min-height:420px;align-items:flex-start;}
+.k-col{min-width:182px;width:182px;flex-shrink:0;}
+.k-col-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;padding:0 2px;}
+.k-col-lbl{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.05em;}
+.k-col-cnt{font-size:10px;background:var(--bg3);border-radius:20px;padding:1px 6px;color:var(--t3);}
+.drop-zone{min-height:56px;border-radius:var(--rm);transition:background .15s,outline .15s;}
+.drop-zone.drag-over{background:rgba(55,138,221,.08);outline:1.5px dashed #378ADD;}
+
+.k-card{
+  background:var(--bg2);border:1px solid var(--bl);border-radius:var(--rm);
+  padding:9px;margin-bottom:6px;cursor:grab;position:relative;
+  transition:box-shadow .2s,border-color .2s,transform .2s,background .25s;
+  animation:cardIn .25s ease both;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.k-card:hover{border-color:var(--bm);box-shadow:0 3px 12px rgba(0,0,0,.1);transform:translateY(-1px);}
+.k-card.dragging{opacity:.4;cursor:grabbing;transform:rotate(1.5deg) scale(1.02);}
+
+.k-actions{position:absolute;top:6px;right:6px;display:none;gap:3px;}
+.k-card:hover .k-actions{display:flex;}
+.k-act-btn{
+  width:22px;height:22px;border-radius:5px;border:1px solid var(--bl);
+  display:flex;align-items:center;justify-content:center;padding:0;
+  font-size:12px;background:var(--bg);color:var(--t2);
+  transition:background .12s,transform .1s;
+}
+.k-act-btn:hover{background:var(--bg3);transform:scale(1.1);}
+.k-av{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;}
+.badge{font-size:10px;padding:2px 6px;border-radius:20px;font-weight:500;}
+.add-card-btn{padding:7px;text-align:center;font-size:11px;color:var(--t3);border:1px dashed var(--bl);border-radius:var(--rm);cursor:pointer;margin-top:4px;transition:border-color .15s,color .15s,background .15s;}
+.add-card-btn:hover{border-color:var(--bm);color:var(--t2);background:var(--bg2);}
+
+/* ── Table ── */
+.tbl-wrap{overflow-x:auto;}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;}
+.tbl th{padding:7px 10px;text-align:left;font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--bl);cursor:pointer;white-space:nowrap;user-select:none;transition:color .15s;}
+.tbl th:hover{color:var(--t1);}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--bl);transition:background .15s;}
+.tbl tr{animation:rowIn .2s ease both;}
+.tbl tr:nth-child(1){animation-delay:.02s;}
+.tbl tr:nth-child(2){animation-delay:.04s;}
+.tbl tr:nth-child(3){animation-delay:.06s;}
+.tbl tr:nth-child(4){animation-delay:.08s;}
+.tbl tr:nth-child(5){animation-delay:.10s;}
+@keyframes rowIn{from{opacity:0;transform:translateX(-4px);}to{opacity:1;transform:none;}}
+.tbl tr:hover td{background:var(--bg2);}
+.tbl .row-acts{display:none;gap:4px;}
+.tbl tr:hover .row-acts{display:flex;}
+
+/* ── Analytics ── */
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px;}
+.m-card{
+  background:var(--bg2);border-radius:var(--rm);padding:12px;
+  transition:var(--transition),transform .2s;
+  animation:metricIn .3s ease both;
+}
+.m-card:nth-child(1){animation-delay:.05s;}
+.m-card:nth-child(2){animation-delay:.10s;}
+.m-card:nth-child(3){animation-delay:.15s;}
+.m-card:nth-child(4){animation-delay:.20s;}
+.m-card:nth-child(5){animation-delay:.25s;}
+@keyframes metricIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.m-card:hover{transform:translateY(-2px);}
+.m-lbl{font-size:10px;color:var(--t2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;}
+.m-val{font-size:20px;font-weight:600;}
+.m-sub{font-size:10px;color:var(--t3);margin-top:2px;}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.chart-card{background:var(--bg2);border-radius:var(--rm);padding:12px;transition:var(--transition);}
+.c-ttl{font-size:10.5px;font-weight:600;color:var(--t2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em;}
+.funnel-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.funnel-lbl{width:68px;font-size:11px;color:var(--t2);text-align:right;flex-shrink:0;}
+.funnel-bar-wrap{flex:1;background:var(--bg3);border-radius:4px;height:22px;overflow:hidden;}
+.funnel-bar{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-weight:600;color:#fff;min-width:22px;width:0;transition:width .7s cubic-bezier(.22,.68,0,1.1);}
+.funnel-pct{width:34px;font-size:11px;color:var(--t3);text-align:right;flex-shrink:0;}
+.platform-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bl);font-size:12px;gap:8px;}
+.conv-pct{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;flex-shrink:0;}
+
+/* ── Reminders ── */
+.rem-item{
+  display:flex;align-items:flex-start;gap:10px;padding:11px;
+  background:var(--bg2);border-radius:var(--rm);margin-bottom:7px;border-left:2.5px solid;
+  transition:var(--transition),transform .2s;
+  animation:remIn .25s ease both;
+}
+.rem-item:nth-child(2){animation-delay:.05s;}
+.rem-item:nth-child(3){animation-delay:.10s;}
+.rem-item:nth-child(4){animation-delay:.15s;}
+.rem-item:nth-child(5){animation-delay:.20s;}
+@keyframes remIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:none;}}
+.rem-item:hover{transform:translateX(2px);}
+
+/* ── Modal ── */
+.modal-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
+  z-index:100;align-items:center;justify-content:center;
+  backdrop-filter:blur(2px);
+}
+.modal-overlay.open{display:flex;animation:overlayIn .2s ease both;}
+@keyframes overlayIn{from{opacity:0;}to{opacity:1;}}
+.modal{
+  background:var(--bg);border-radius:var(--rl);width:500px;
+  max-width:96vw;max-height:90vh;overflow-y:auto;
+  box-shadow:var(--modal-shadow);padding:20px 22px;
+  animation:modalIn .25s cubic-bezier(.22,.68,0,1.2) both;
+  border:1px solid var(--bl);
+}
+@keyframes modalIn{from{opacity:0;transform:scale(.94) translateY(10px);}to{opacity:1;transform:none;}}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.modal-ttl{font-size:15px;font-weight:600;}
+.modal-x{width:28px;height:28px;border-radius:6px;border:none;background:var(--bg2);font-size:17px;display:flex;align-items:center;justify-content:center;color:var(--t2);}
+.modal-x:hover{background:var(--bg3);}
+.f-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.f-full{margin-bottom:10px;}
+.f-lbl{font-size:11px;font-weight:600;color:var(--t2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;}
+.f-req{color:#E24B4A;}
+.f-err{font-size:10px;color:#E24B4A;margin-top:3px;display:none;}
+.s-pills{display:flex;gap:5px;flex-wrap:wrap;}
+.s-pill{padding:5px 11px;border-radius:20px;font-size:11.5px;cursor:pointer;border:1px solid var(--bl);background:var(--bg2);color:var(--t2);transition:all .15s;transform:scale(1);}
+.s-pill:hover{transform:scale(1.04);}
+.s-pill.sel{border-color:transparent;font-weight:500;}
+textarea{resize:vertical;min-height:56px;width:100%;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;padding-top:14px;border-top:1px solid var(--bl);margin-top:4px;}
+
+/* ── Confirm ── */
+.confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
+.confirm-overlay.open{display:flex;animation:overlayIn .15s ease both;}
+.confirm-box{background:var(--bg);border-radius:var(--rl);padding:22px 24px;width:320px;box-shadow:var(--modal-shadow);border:1px solid var(--bl);animation:modalIn .2s cubic-bezier(.22,.68,0,1.2) both;}
+.confirm-box h3{font-size:14px;font-weight:600;margin-bottom:6px;}
+.confirm-box p{font-size:12.5px;color:var(--t2);margin-bottom:16px;line-height:1.5;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--bg3);border-radius:4px;}
+::-webkit-scrollbar-thumb:hover{background:var(--t3);}
+
+/* ── Extension notification stack ── */
+.ext-stack{position:fixed;bottom:24px;right:24px;z-index:300;display:flex;flex-direction:column;gap:10px;pointer-events:none;}
+.ext-toast{
+  width:300px;background:var(--bg);border:1px solid var(--bl);border-radius:var(--rl);
+  box-shadow:0 8px 32px rgba(0,0,0,.18);padding:13px 14px;pointer-events:all;
+  animation:toastIn .35s cubic-bezier(.22,.68,0,1.2) both;
+  position:relative;overflow:hidden;
+}
+.ext-toast::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,#378ADD,#7F77DD);
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px) scale(.96);}to{opacity:1;transform:none;}}
+@keyframes toastOut{from{opacity:1;transform:none;max-height:200px;margin-bottom:0;}to{opacity:0;transform:translateX(40px) scale(.95);max-height:0;margin-bottom:-10px;}}
+.ext-toast.dismissing{animation:toastOut .28s ease both;}
+.ext-source-bar{display:flex;align-items:center;gap:6px;margin-bottom:9px;}
+.ext-source-dot{width:7px;height:7px;border-radius:50%;background:#378ADD;box-shadow:0 0 0 0 rgba(55,138,221,.5);animation:pulse 1.8s ease infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(55,138,221,.5);}50%{box-shadow:0 0 0 5px rgba(55,138,221,0);}}
+.ext-source-lbl{font-size:10px;font-weight:600;color:#378ADD;text-transform:uppercase;letter-spacing:.06em;}
+.ext-source-url{font-size:10px;color:var(--t3);margin-left:auto;}
+.ext-company-row{display:flex;align-items:center;gap:9px;margin-bottom:8px;}
+.ext-av{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;}
+.ext-company{font-size:13px;font-weight:600;color:var(--t1);}
+.ext-role{font-size:11.5px;color:var(--t2);}
+.ext-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.ext-chip{font-size:10px;padding:2px 7px;border-radius:20px;background:var(--bg2);color:var(--t2);border:1px solid var(--bl);}
+.ext-actions{display:flex;gap:6px;}
+.ext-add{flex:1;font-size:11.5px;padding:5px 0;background:#378ADD;color:#fff;border:none;border-radius:var(--rm);font-weight:500;transition:background .15s,transform .1s;}
+.ext-add:hover{background:#185FA5;}
+.ext-add:active{transform:scale(.97);}
+.ext-ignore{font-size:11.5px;padding:5px 10px;background:transparent;color:var(--t3);border:1px solid var(--bl);border-radius:var(--rm);transition:background .15s,color .15s;}
+.ext-ignore:hover{background:var(--bg2);color:var(--t2);}
+.ext-trigger-btn{
+  position:fixed;bottom:24px;right:24px;z-index:299;
+  width:44px;height:44px;border-radius:50%;
+  background:#378ADD;color:#fff;border:none;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px rgba(55,138,221,.45);
+  transition:transform .2s,box-shadow .2s;
+  cursor:pointer;
+}
+.ext-trigger-btn:hover{transform:scale(1.1);box-shadow:0 6px 22px rgba(55,138,221,.55);}
+.ext-trigger-btn:active{transform:scale(.95);}
+.ext-trigger-badge{
+  position:absolute;top:-3px;right:-3px;width:16px;height:16px;
+  background:#E24B4A;border-radius:50%;font-size:9px;font-weight:700;color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--body-bg);
+  animation:badgePop .3s cubic-bezier(.22,.68,0,1.6) both;
+}
+@keyframes badgePop{from{transform:scale(0);}to{transform:scale(1);}}
+</style>
+</head>
+<body>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="maybeCloseModal(event)">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-ttl" id="modal-ttl">Add Application</div>
+      <button class="modal-x" onclick="closeModal()">×</button>
+    </div>
+    <div class="f-row">
+      <div><div class="f-lbl">Company <span class="f-req">*</span></div><input id="m-company" placeholder="e.g. Google"/><div class="f-err" id="err-company">Required</div></div>
+      <div><div class="f-lbl">Role <span class="f-req">*</span></div><input id="m-role" placeholder="e.g. SWE Intern"/><div class="f-err" id="err-role">Required</div></div>
+    </div>
+    <div class="f-row">
+      <div><div class="f-lbl">Location</div><input id="m-loc" placeholder="City or Remote"/></div>
+      <div><div class="f-lbl">Stipend</div><input id="m-stip" placeholder="e.g. ₹40k/mo"/></div>
+    </div>
+    <div class="f-row">
+      <div><div class="f-lbl">Source</div>
+        <select id="m-src"><option>LinkedIn</option><option>Internshala</option><option>Company</option><option>Extension</option><option>Other</option></select>
+      </div>
+      <div><div class="f-lbl">Application link</div><input id="m-link" placeholder="https://..."/></div>
+    </div>
+    <div class="f-full">
+      <div class="f-lbl">Status <span class="f-req">*</span></div>
+      <div class="s-pills" id="m-pills"></div>
+    </div>
+    <div class="f-full"><div class="f-lbl">Notes</div><textarea id="m-notes" placeholder="Recruiter name, resume version, next steps..."></textarea></div>
+    <div class="modal-footer">
+      <button onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveModal()">Save Application</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm delete -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <h3>Delete application?</h3>
+    <p id="confirm-msg">This will permanently remove the entry.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button onclick="closeConfirm()">Cancel</button>
+      <button class="btn-danger" onclick="doDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect width="20" height="20" rx="5" fill="#378ADD"/><path d="M5 10.5L8.5 14L15 6" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      InternTrack
+    </div>
+    <div style="padding:0 4px;flex:1;margin-top:6px;">
+      <div class="nav-item active" onclick="nav('kanban')" id="nv-kanban">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="0" y="0" width="3.5" height="13" rx="1"/><rect x="4.8" y="0" width="3.5" height="9" rx="1"/><rect x="9.5" y="0" width="3.5" height="11" rx="1"/></svg>
+        Kanban Board
+      </div>
+      <div class="nav-item" onclick="nav('table')" id="nv-table">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="0" y="0" width="13" height="2" rx="1"/><rect x="0" y="3.8" width="13" height="1.5" rx=".75" opacity=".5"/><rect x="0" y="7" width="13" height="1.5" rx=".75" opacity=".5"/><rect x="0" y="10" width="9" height="1.5" rx=".75" opacity=".3"/></svg>
+        All Applications
+      </div>
+      <div class="nav-item" onclick="nav('analytics')" id="nv-analytics">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="0" y="7" width="3" height="6" rx="1"/><rect x="5" y="4" width="3" height="9" rx="1"/><rect x="10" y="0" width="3" height="13" rx="1"/></svg>
+        Analytics
+      </div>
+      <div class="nav-item" onclick="nav('reminders')" id="nv-reminders">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="6.5" cy="6.5" r="5"/><path d="M6.5 3.5v3.2l1.8 1.3" stroke-linecap="round"/></svg>
+        Reminders <span class="nav-badge">3</span>
+      </div>
+    </div>
+    <!-- Dark mode toggle -->
+    <div class="dm-toggle" onclick="toggleDark()" id="dm-btn">
+      <div class="dm-pill" id="dm-pill"></div>
+      <span id="dm-label">Light mode</span>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div style="font-size:14px;font-weight:600;color:var(--t1);" id="pg-title">Kanban Board</div>
+        <div style="font-size:11px;color:var(--t2);" id="pg-sub"></div>
+      </div>
+      <div style="display:flex;gap:7px;align-items:center;">
+        <input id="srch" placeholder="Search..." style="width:155px;font-size:12px;padding:5px 9px;" oninput="onSearch()"/>
+        <button class="btn-primary" onclick="openModal(null)" style="font-size:12px;padding:5px 12px;white-space:nowrap;">+ Add</button>
+      </div>
+    </div>
+
+    <div class="page" id="pg-kanban">
+      <div class="filterbar" id="fb-kanban"></div>
+      <div class="board" id="board"></div>
+    </div>
+    <div class="page" id="pg-table" style="display:none;">
+      <div class="filterbar" id="fb-table"></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr>
+          <th onclick="setSort('company')" id="th-company">Company</th>
+          <th onclick="setSort('role')" id="th-role">Role</th>
+          <th>Location</th>
+          <th onclick="setSort('status')" id="th-status">Status</th>
+          <th onclick="setSort('src')" id="th-src">Source</th>
+          <th>Stipend</th>
+          <th onclick="setSort('date')" id="th-date">Date</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="tbl-body"></tbody>
+      </table></div>
+    </div>
+    <div class="page" id="pg-analytics" style="display:none;"></div>
+    <div class="page" id="pg-reminders" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+/* ── Data & constants ── */
+const SC={Saved:{bg:'#F1EFE8',tx:'#5F5E5A',dot:'#888780'},Applied:{bg:'#E6F1FB',tx:'#185FA5',dot:'#378ADD'},OA:{bg:'#FAEEDA',tx:'#854F0B',dot:'#EF9F27'},Interview:{bg:'#EEEDFE',tx:'#534AB7',dot:'#7F77DD'},Offer:{bg:'#EAF3DE',tx:'#3B6D11',dot:'#639922'},Rejected:{bg:'#FCEBEB',tx:'#A32D2D',dot:'#E24B4A'}};
+const SC_DK={Saved:{bg:'#2a2a27',tx:'#a8a7a2'},Applied:{bg:'#1a2a3a',tx:'#6baee8'},OA:{bg:'#2e2410',tx:'#d4943a'},Interview:{bg:'#22203a',tx:'#9b96e0'},Offer:{bg:'#182610',tx:'#7bbf4a'},Rejected:{bg:'#2e1a1a',tx:'#e07070'}};
+const SRC_C={LinkedIn:{bg:'#E6F1FB',tx:'#185FA5'},Internshala:{bg:'#EEEDFE',tx:'#534AB7'},Company:{bg:'#F1EFE8',tx:'#5F5E5A'},Extension:{bg:'#EAF3DE',tx:'#3B6D11'},Other:{bg:'#F1EFE8',tx:'#5F5E5A'}};
+const SRC_DK={LinkedIn:{bg:'#1a2a3a',tx:'#6baee8'},Internshala:{bg:'#22203a',tx:'#9b96e0'},Company:{bg:'#2a2a27',tx:'#a8a7a2'},Extension:{bg:'#182610',tx:'#7bbf4a'},Other:{bg:'#2a2a27',tx:'#a8a7a2'}};
+const STATUSES=['Saved','Applied','OA','Interview','Offer','Rejected'];
+const SRCS=['LinkedIn','Internshala','Company','Extension','Other'];
+const AV_BG=['#E6F1FB','#EEEDFE','#EAF3DE','#FAEEDA','#FAECE7','#FBEAF0'];
+const AV_TX=['#185FA5','#534AB7','#3B6D11','#854F0B','#993C1D','#993556'];
+const AV_BG_DK=['#1a2a3a','#22203a','#182610','#2e2410','#2e1820','#281a2a'];
+const AV_TX_DK=['#6baee8','#9b96e0','#7bbf4a','#d4943a','#e07080','#c07adc'];
+const gi=c=>c.slice(0,2).toUpperCase();
+const gab=c=>isDark?AV_BG_DK[c.charCodeAt(0)%6]:AV_BG[c.charCodeAt(0)%6];
+const gat=c=>isDark?AV_TX_DK[c.charCodeAt(0)%6]:AV_TX[c.charCodeAt(0)%6];
+const fmtDate=d=>{if(!d)return'—';return new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});};
+const sc=s=>isDark?(SC_DK[s]||SC_DK.Saved):(SC[s]||SC.Saved);
+const srcc=s=>isDark?(SRC_DK[s]||SRC_DK.Other):(SRC_C[s]||SRC_C.Other);
+
+let APPS=[
+  {id:1,company:'Google',role:'SWE Intern',loc:'Bangalore',status:'Interview',src:'LinkedIn',date:'2025-03-01',stip:'₹80k/mo',link:'',notes:'Recruiter: Priya S. Interview Mar 19.'},
+  {id:2,company:'Amazon',role:'SDE Intern',loc:'Hyderabad',status:'Applied',src:'Company',date:'2025-03-05',stip:'₹60k/mo',link:'',notes:''},
+  {id:3,company:'Swiggy',role:'Backend Intern',loc:'Bangalore',status:'OA',src:'Internshala',date:'2025-03-08',stip:'₹40k/mo',link:'',notes:'OA due Mar 20.'},
+  {id:4,company:'Razorpay',role:'Full Stack Intern',loc:'Remote',status:'Offer',src:'LinkedIn',date:'2025-02-20',stip:'₹50k/mo',link:'',notes:'Deadline to accept: Mar 22.'},
+  {id:5,company:'Flipkart',role:'ML Intern',loc:'Bangalore',status:'Rejected',src:'Company',date:'2025-02-15',stip:'₹55k/mo',link:'',notes:''},
+  {id:6,company:'Zepto',role:'Android Intern',loc:'Mumbai',status:'Saved',src:'Extension',date:'2025-03-10',stip:'₹35k/mo',link:'',notes:''},
+  {id:7,company:'Meesho',role:'Frontend Intern',loc:'Bangalore',status:'Applied',src:'Internshala',date:'2025-03-06',stip:'₹30k/mo',link:'',notes:''},
+  {id:8,company:'CRED',role:'iOS Intern',loc:'Bangalore',status:'Interview',src:'LinkedIn',date:'2025-02-28',stip:'₹45k/mo',link:'',notes:''},
+  {id:9,company:'Groww',role:'Data Intern',loc:'Bangalore',status:'OA',src:'Extension',date:'2025-03-09',stip:'₹35k/mo',link:'',notes:''},
+  {id:10,company:'Ola',role:'DevOps Intern',loc:'Bengaluru',status:'Saved',src:'Extension',date:'2025-03-11',stip:'₹40k/mo',link:'',notes:''},
+  {id:11,company:'Paytm',role:'Backend Intern',loc:'Noida',status:'Rejected',src:'Company',date:'2025-02-10',stip:'₹35k/mo',link:'',notes:''},
+  {id:12,company:'Uber',role:'SWE Intern',loc:'Hyderabad',status:'Applied',src:'LinkedIn',date:'2025-03-07',stip:'₹70k/mo',link:'',notes:''},
+];
+let nextId=13;
+let curPage='kanban',srchQ='',filterStatus='All',filterSrc='All',sortCol='date',sortDir=-1;
+let editingId=null,deleteId=null,modalStatus='Applied',dragId=null;
+let isDark=false;
+
+/* ── Dark mode ── */
+function toggleDark(){
+  isDark=!isDark;
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  document.getElementById('dm-label').textContent=isDark?'Dark mode':'Light mode';
+  localStorage.setItem('sit-dark',isDark?'1':'0');
+  refresh();
+}
+(function(){
+  const saved=localStorage.getItem('sit-dark');
+  if(saved==='1'){isDark=true;document.documentElement.setAttribute('data-theme','dark');document.getElementById('dm-label').textContent='Dark mode';}
+})();
+
+/* ── Nav ── */
+function nav(p){
+  document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active'));
+  document.getElementById('nv-'+p).classList.add('active');
+  document.querySelectorAll('.page').forEach(e=>e.style.display='none');
+  const pg=document.getElementById('pg-'+p);
+  pg.style.display='block';
+  pg.classList.remove('page-enter');
+  void pg.offsetWidth;
+  pg.classList.add('page-enter');
+  document.getElementById('pg-title').textContent={kanban:'Kanban Board',table:'All Applications',analytics:'Analytics',reminders:'Reminders'}[p];
+  curPage=p;
+  if(p==='kanban'){buildFB('kanban');renderBoard();}
+  else if(p==='table'){buildFB('table');renderTable();}
+  else if(p==='analytics')renderAnalytics();
+  else if(p==='reminders')renderReminders();
+  updateSub();
+}
+
+function updateSub(){
+  const v=getFiltered();
+  document.getElementById('pg-sub').textContent=v.length+' application'+(v.length!==1?'s':'')+(APPS.length!==v.length?' of '+APPS.length+' shown':'');
+}
+
+/* ── Filters & sort ── */
+function buildFB(pg){
+  document.getElementById('fb-'+pg).innerHTML=`
+    <select id="fb-${pg}-st" onchange="onFC('${pg}')">
+      <option value="All">All statuses</option>
+      ${STATUSES.map(s=>`<option value="${s}"${filterStatus===s?' selected':''}>${s}</option>`).join('')}
+    </select>
+    <select id="fb-${pg}-sr" onchange="onFC('${pg}')">
+      <option value="All">All sources</option>
+      ${SRCS.map(s=>`<option value="${s}"${filterSrc===s?' selected':''}>${s}</option>`).join('')}
+    </select>
+    <span style="font-size:11px;color:var(--t3);">Sort:</span>
+    <button class="sort-btn${sortCol==='date'?' active-sort':''} ${sortCol==='date'?(sortDir===1?'asc':'desc'):''}" onclick="setSort('date')">Date</button>
+    <button class="sort-btn${sortCol==='company'?' active-sort':''} ${sortCol==='company'?(sortDir===1?'asc':'desc'):''}" onclick="setSort('company')">Company</button>
+    <button class="sort-btn${sortCol==='status'?' active-sort':''} ${sortCol==='status'?(sortDir===1?'asc':'desc'):''}" onclick="setSort('status')">Status</button>
+    ${filterStatus!=='All'||filterSrc!=='All'?`<button onclick="clearF()" style="color:#E24B4A;border-color:rgba(226,75,74,.3);background:rgba(226,75,74,.08);font-size:11px;padding:5px 9px;">× Clear</button>`:''}
+  `;
+}
+
+function onFC(pg){
+  filterStatus=document.getElementById('fb-'+pg+'-st').value;
+  filterSrc=document.getElementById('fb-'+pg+'-sr').value;
+  refresh();
+}
+function clearF(){filterStatus='All';filterSrc='All';refresh();}
+function onSearch(){srchQ=document.getElementById('srch').value.toLowerCase();refresh();}
+function setSort(c){if(sortCol===c)sortDir*=-1;else{sortCol=c;sortDir=-1;}refresh();}
+
+function getFiltered(){
+  return APPS.filter(a=>{
+    if(srchQ&&!a.company.toLowerCase().includes(srchQ)&&!a.role.toLowerCase().includes(srchQ))return false;
+    if(filterStatus!=='All'&&a.status!==filterStatus)return false;
+    if(filterSrc!=='All'&&a.src!==filterSrc)return false;
+    return true;
+  }).sort((a,b)=>{
+    let va=sortCol==='status'?STATUSES.indexOf(a.status):a[sortCol]||'';
+    let vb=sortCol==='status'?STATUSES.indexOf(b.status):b[sortCol]||'';
+    return va<vb?-sortDir:va>vb?sortDir:0;
+  });
+}
+
+function refresh(){
+  buildFB(curPage);updateSub();
+  if(curPage==='kanban')renderBoard();
+  else if(curPage==='table')renderTable();
+  else if(curPage==='analytics')renderAnalytics();
+}
+
+/* ── Kanban ── */
+function renderBoard(){
+  const apps=getFiltered();
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  STATUSES.forEach((s,si)=>{
+    const col=apps.filter(a=>a.status===s);
+    const c=sc(s);
+    const colEl=document.createElement('div');
+    colEl.className='k-col';
+    colEl.style.cssText=`animation:cardIn .28s ease ${si*.05}s both;`;
+    colEl.innerHTML=`<div class="k-col-hdr"><div class="k-col-lbl"><div style="width:6px;height:6px;border-radius:50%;background:${c.dot||c.tx};flex-shrink:0;"></div>${s}</div><span class="k-col-cnt">${col.length}</span></div>`;
+    const dz=document.createElement('div');
+    dz.className='drop-zone';dz.dataset.status=s;
+    dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+    dz.addEventListener('dragleave',e=>{if(!dz.contains(e.relatedTarget))dz.classList.remove('drag-over');});
+    dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');if(dragId!=null){const app=APPS.find(a=>a.id===dragId);if(app)app.status=s;renderBoard();}});
+    col.forEach((a,i)=>{const card=makeCard(a);card.style.animationDelay=`${si*.05+i*.04}s`;dz.appendChild(card);});
+    colEl.appendChild(dz);
+    const addBtn=document.createElement('div');
+    addBtn.className='add-card-btn';addBtn.textContent='+ Add';
+    addBtn.onclick=()=>{filterStatus=s;openModal(null);};
+    colEl.appendChild(addBtn);
+    board.appendChild(colEl);
+  });
+}
+
+function makeCard(a){
+  const c=sc(a.status);const s=srcc(a.src);
+  const el=document.createElement('div');
+  el.className='k-card';el.draggable=true;el.dataset.id=a.id;
+  el.innerHTML=`
+    <div class="k-actions">
+      <button class="k-act-btn" title="Edit" onclick="openModal(${a.id});event.stopPropagation();">✎</button>
+      <button class="k-act-btn" title="Delete" onclick="confirmDelete(${a.id});event.stopPropagation();" style="color:#E24B4A;">✕</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px;padding-right:46px;">
+      <div class="k-av" style="background:${gab(a.company)};color:${gat(a.company)};">${gi(a.company)}</div>
+      <div><div style="font-size:12.5px;font-weight:600;color:var(--t1);">${a.company}</div><div style="font-size:10px;color:var(--t3);">${a.loc||'—'}</div></div>
+    </div>
+    <div style="font-size:11.5px;color:var(--t2);margin-bottom:3px;">${a.role}</div>
+    ${a.stip?`<div style="font-size:10.5px;color:var(--t2);margin-bottom:4px;">${a.stip}</div>`:''}
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:10px;color:var(--t3);">${fmtDate(a.date)}</span>
+      <span class="badge" style="background:${s.bg};color:${s.tx};">${a.src}</span>
+    </div>`;
+  el.addEventListener('dragstart',()=>{dragId=a.id;setTimeout(()=>el.classList.add('dragging'),0);});
+  el.addEventListener('dragend',()=>{el.classList.remove('dragging');dragId=null;});
+  return el;
+}
+
+/* ── Table ── */
+function renderTable(){
+  const apps=getFiltered();
+  document.getElementById('tbl-body').innerHTML=apps.map(a=>{
+    const c=sc(a.status);const s=srcc(a.src);
+    return`<tr>
+      <td><div style="display:flex;align-items:center;gap:7px;"><div style="width:22px;height:22px;border-radius:4px;background:${gab(a.company)};color:${gat(a.company)};display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;">${gi(a.company)}</div><span style="font-weight:500;color:var(--t1);">${a.company}</span></div></td>
+      <td style="color:var(--t2);">${a.role}</td>
+      <td style="color:var(--t2);">${a.loc||'—'}</td>
+      <td><span class="badge" style="background:${c.bg};color:${c.tx};">${a.status}</span></td>
+      <td><span class="badge" style="background:${s.bg};color:${s.tx};">${a.src}</span></td>
+      <td style="color:var(--t2);">${a.stip||'—'}</td>
+      <td style="color:var(--t3);">${fmtDate(a.date)}</td>
+      <td><div class="row-acts"><button style="padding:3px 8px;font-size:11px;" onclick="openModal(${a.id})">Edit</button><button class="btn-danger" style="padding:3px 8px;font-size:11px;" onclick="confirmDelete(${a.id})">Delete</button></div></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Analytics ── */
+function renderAnalytics(){
+  const t=APPS.length;
+  const applied=APPS.filter(a=>a.status!=='Saved').length;
+  const responded=APPS.filter(a=>!['Saved','Applied'].includes(a.status)).length;
+  const interviewed=APPS.filter(a=>['Interview','Offer'].includes(a.status)).length;
+  const offered=APPS.filter(a=>a.status==='Offer').length;
+  const rr=applied?Math.round(responded/applied*100):0;
+  const ir=responded?Math.round(interviewed/responded*100):0;
+  const or2=interviewed?Math.round(offered/interviewed*100):0;
+  const platData={};
+  SRCS.forEach(s=>{
+    const tot=APPS.filter(a=>a.src===s).length;
+    const conv=APPS.filter(a=>a.src===s&&!['Saved','Applied'].includes(a.status)).length;
+    if(tot>0)platData[s]={tot,conv,pct:Math.round(conv/tot*100)};
+  });
+  const funnel=[
+    {lbl:'Total',val:t,clr:'#888780'},{lbl:'Applied',val:applied,clr:'#378ADD'},
+    {lbl:'Responded',val:responded,clr:'#EF9F27'},{lbl:'Interview',val:interviewed,clr:'#7F77DD'},
+    {lbl:'Offer',val:offered,clr:'#639922'},
+  ];
+  const tC=isDark?'rgba(180,180,175,.55)':'rgba(80,80,80,.55)';
+  const gC=isDark?'rgba(255,255,255,.05)':'rgba(80,80,80,.08)';
+
+  document.getElementById('pg-analytics').innerHTML=`
+    <div class="metrics">
+      <div class="m-card"><div class="m-lbl">Total</div><div class="m-val">${t}</div><div class="m-sub">${applied} applied</div></div>
+      <div class="m-card"><div class="m-lbl">Response rate</div><div class="m-val" style="color:#378ADD;">${rr}%</div><div class="m-sub">${responded}/${applied}</div></div>
+      <div class="m-card"><div class="m-lbl">Interview rate</div><div class="m-val" style="color:#7F77DD;">${ir}%</div><div class="m-sub">of responses</div></div>
+      <div class="m-card"><div class="m-lbl">Offer rate</div><div class="m-val" style="color:#639922;">${or2}%</div><div class="m-sub">of interviews</div></div>
+      <div class="m-card"><div class="m-lbl">Offers</div><div class="m-val" style="color:#639922;">${offered}</div><div class="m-sub">overall ${applied?Math.round(offered/applied*100):0}%</div></div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="c-ttl">Conversion funnel</div>
+        ${funnel.map(r=>`<div class="funnel-row">
+          <div class="funnel-lbl">${r.lbl}</div>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" data-w="${t?Math.round(r.val/t*100):0}" style="background:${r.clr};">${r.val}</div></div>
+          <div class="funnel-pct">${t?Math.round(r.val/t*100):0}%</div>
+        </div>`).join('')}
+      </div>
+      <div class="chart-card">
+        <div class="c-ttl">Platform conversion</div>
+        ${Object.entries(platData).map(([src,d])=>{
+          const sc2=srcc(src);
+          const clr=d.pct>=30?'#639922':d.pct>=15?'#EF9F27':'#E24B4A';
+          const bg=d.pct>=30?(isDark?'#182610':'#EAF3DE'):d.pct>=15?(isDark?'#2e2410':'#FAEEDA'):(isDark?'#2e1a1a':'#FCEBEB');
+          const tx=d.pct>=30?(isDark?'#7bbf4a':'#3B6D11'):d.pct>=15?(isDark?'#d4943a':'#854F0B'):(isDark?'#e07070':'#A32D2D');
+          return`<div class="platform-row">
+            <span class="badge" style="background:${sc2.bg};color:${sc2.tx};">${src}</span>
+            <span style="font-size:11px;color:var(--t2);">${d.conv}/${d.tot} responded</span>
+            <span class="conv-pct" style="background:${bg};color:${tx};">${d.pct}%</span>
+          </div>`;
+        }).join('')}
+        <div style="margin-top:8px;font-size:10px;color:var(--t3);">Green ≥30% · Amber ≥15% · Red below</div>
+      </div>
+    </div>
+    <div class="charts-grid" style="margin-top:10px;">
+      <div class="chart-card"><div class="c-ttl">Status breakdown</div><canvas id="ch-stat" height="160"></canvas></div>
+      <div class="chart-card"><div class="c-ttl">Applications over time</div><canvas id="ch-time" height="160"></canvas></div>
+    </div>`;
+
+  // Animate funnel bars
+  setTimeout(()=>{
+    document.querySelectorAll('.funnel-bar').forEach(bar=>{
+      bar.style.width=bar.dataset.w+'%';
+    });
+  },80);
+
+  setTimeout(()=>{
+    const scl={x:{grid:{color:gC},ticks:{color:tC,font:{size:10}}},y:{grid:{color:gC},ticks:{color:tC,font:{size:10},stepSize:1}}};
+    new Chart(document.getElementById('ch-stat'),{type:'doughnut',data:{labels:STATUSES,datasets:[{data:STATUSES.map(s=>APPS.filter(a=>a.status===s).length),backgroundColor:['#888780','#378ADD','#EF9F27','#7F77DD','#639922','#E24B4A'],borderWidth:0,hoverOffset:6}]},options:{responsive:true,animation:{animateRotate:true,duration:600},plugins:{legend:{position:'right',labels:{font:{size:10},color:tC,boxWidth:8,padding:8}}}}});
+    new Chart(document.getElementById('ch-time'),{type:'line',data:{labels:['Jan','Feb','Mar'],datasets:[{data:[3,5,12],borderColor:'#378ADD',backgroundColor:isDark?'rgba(55,138,221,.12)':'rgba(55,138,221,.07)',tension:.4,fill:true,pointRadius:4,pointBackgroundColor:'#378ADD'}]},options:{responsive:true,animation:{duration:600},plugins:{legend:{display:false}},scales:scl}});
+  },100);
+}
+
+/* ── Reminders ── */
+function renderReminders(){
+  const items=[
+    {t:'urgent',title:'Google interview tomorrow',sub:'SWE Intern · Bangalore',time:'Tomorrow at 11:00 AM'},
+    {t:'medium',title:'CRED assessment deadline',sub:'iOS Intern — action needed',time:'In 2 days'},
+    {t:'info',title:'Follow up with Amazon',sub:'SDE Intern — applied 13 days ago',time:'Suggested today'},
+    {t:'info',title:'Follow up with Meesho',sub:'Frontend Intern — applied 12 days ago',time:'Suggested today'},
+    {t:'medium',title:'Razorpay offer: decide by Friday',sub:'Full Stack Intern · ₹50k/mo',time:'In 5 days'},
+  ];
+  const COLORS={
+    urgent:{brd:'#E24B4A',bg:isDark?'#2e1a1a':'#FCEBEB',tx:isDark?'#e07070':'#A32D2D',lbl:'!'},
+    medium:{brd:'#EF9F27',bg:isDark?'#2e2410':'#FAEEDA',tx:isDark?'#d4943a':'#854F0B',lbl:'~'},
+    info:{brd:'#378ADD',bg:isDark?'#1a2a3a':'#E6F1FB',tx:isDark?'#6baee8':'#185FA5',lbl:'↩'},
+  };
+  document.getElementById('pg-reminders').innerHTML=`<div style="max-width:540px;">
+    <div style="font-size:10.5px;font-weight:600;color:var(--t2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em;">Auto-generated · ${items.length} pending</div>`
+  +items.map(r=>{const C=COLORS[r.t];return`<div class="rem-item" style="border-color:${C.brd};">
+    <div style="width:22px;height:22px;border-radius:5px;background:${C.bg};color:${C.tx};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;">${C.lbl}</div>
+    <div style="flex:1;"><div style="font-size:12.5px;font-weight:600;color:var(--t1);">${r.title}</div><div style="font-size:11px;color:var(--t2);margin-top:1px;">${r.sub}</div><div style="font-size:10px;color:var(--t3);margin-top:3px;">${r.time}</div></div>
+    <button style="font-size:10px;padding:3px 8px;opacity:.6;flex-shrink:0;" onclick="this.closest('.rem-item').style.animation='remOut .2s ease both';setTimeout(()=>this.closest('.rem-item').remove(),180)">Done</button>
+  </div>`;}).join('')+'</div>';
+}
+
+/* ── Modal ── */
+function openModal(id){
+  editingId=id;
+  const a=id!=null?APPS.find(x=>x.id===id):null;
+  document.getElementById('modal-ttl').textContent=a?'Edit Application':'Add Application';
+  document.getElementById('m-company').value=a?a.company:'';
+  document.getElementById('m-role').value=a?a.role:'';
+  document.getElementById('m-loc').value=a?a.loc:'';
+  document.getElementById('m-stip').value=a?a.stip:'';
+  document.getElementById('m-src').value=a?a.src:'LinkedIn';
+  document.getElementById('m-link').value=a?a.link:'';
+  document.getElementById('m-notes').value=a?a.notes:'';
+  buildPills(a?a.status:(filterStatus!=='All'?filterStatus:'Applied'));
+  ['company','role'].forEach(f=>document.getElementById('err-'+f).style.display='none');
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('m-company').focus(),80);
+}
+
+function buildPills(sel){
+  modalStatus=sel;
+  document.getElementById('m-pills').innerHTML=STATUSES.map(s=>{
+    const c=sc(s);const isSel=s===sel;
+    return`<div class="s-pill${isSel?' sel':''}" style="${isSel?`background:${c.bg};color:${c.tx};border-color:${c.bg};`:''}" onclick="buildPills('${s}')">${s}</div>`;
+  }).join('');
+}
+
+function maybeCloseModal(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+
+function saveModal(){
+  const company=document.getElementById('m-company').value.trim();
+  const role=document.getElementById('m-role').value.trim();
+  let ok=true;
+  ['company','role'].forEach(f=>{const v=f==='company'?company:role;document.getElementById('err-'+f).style.display=v?'none':'block';if(!v)ok=false;});
+  if(!ok)return;
+  const d={company,role,loc:document.getElementById('m-loc').value.trim(),stip:document.getElementById('m-stip').value.trim(),src:document.getElementById('m-src').value,link:document.getElementById('m-link').value.trim(),notes:document.getElementById('m-notes').value.trim(),status:modalStatus};
+  if(editingId!=null)Object.assign(APPS.find(a=>a.id===editingId),d);
+  else APPS.push({id:nextId++,date:new Date().toISOString().slice(0,10),...d});
+  closeModal();refresh();
+}
+
+/* ── Delete ── */
+function confirmDelete(id){
+  deleteId=id;
+  const a=APPS.find(x=>x.id===id);
+  document.getElementById('confirm-msg').textContent=`Remove "${a.role}" at ${a.company}? This cannot be undone.`;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');deleteId=null;}
+function doDelete(){if(deleteId!=null)APPS=APPS.filter(a=>a.id!==deleteId);closeConfirm();refresh();}
+
+/* ── Init ── */
+nav('kanban');
+
+/* ── Extension notification system ── */
+const EXT_QUEUE=[
+  {company:'Microsoft',role:'SWE Intern',loc:'Hyderabad',stip:'₹75k/mo',src:'LinkedIn',url:'linkedin.com/jobs'},
+  {company:'PhonePe',role:'Backend Intern',loc:'Bangalore',stip:'₹45k/mo',src:'Internshala',url:'internshala.com'},
+  {company:'Zomato',role:'Product Intern',loc:'Gurugram',stip:'₹50k/mo',src:'LinkedIn',url:'linkedin.com/jobs'},
+  {company:'Notion',role:'Frontend Intern',loc:'Remote',stip:'₹60k/mo',src:'Company',url:'notion.so/careers'},
+  {company:'Atlassian',role:'Data Intern',loc:'Bangalore',stip:'₹80k/mo',src:'LinkedIn',url:'linkedin.com/jobs'},
+];
+let extIdx=0, extPending=0;
+
+function showExtToast(data){
+  const stack=document.getElementById('ext-stack');
+  const toast=document.createElement('div');
+  toast.className='ext-toast';
+  const bg=gab(data.company), tx=gat(data.company);
+  const srcChipBg=isDark?'#1a2a3a':'#E6F1FB', srcChipTx=isDark?'#6baee8':'#185FA5';
+  toast.innerHTML=`
+    <div class="ext-source-bar">
+      <div class="ext-source-dot"></div>
+      <span class="ext-source-lbl">Extension detected</span>
+      <span class="ext-source-url">${data.url}</span>
+    </div>
+    <div class="ext-company-row">
+      <div class="ext-av" style="background:${bg};color:${tx};">${gi(data.company)}</div>
+      <div><div class="ext-company">${data.company}</div><div class="ext-role">${data.role}</div></div>
+    </div>
+    <div class="ext-meta">
+      <span class="ext-chip">📍 ${data.loc}</span>
+      <span class="ext-chip">💰 ${data.stip}</span>
+      <span class="ext-chip" style="background:${srcChipBg};color:${srcChipTx};border-color:${srcChipBg};">${data.src}</span>
+    </div>
+    <div class="ext-actions">
+      <button class="ext-add" onclick="extAdd(this,'${data.company}','${data.role}','${data.loc}','${data.stip}','${data.src}')">+ Add to Tracker</button>
+      <button class="ext-ignore" onclick="extDismiss(this)">Ignore</button>
+    </div>`;
+  stack.appendChild(toast);
+  extPending++;
+  updateExtBadge();
+  setTimeout(()=>{if(toast.parentNode)extDismiss(toast.querySelector('.ext-ignore'));},12000);
+}
+
+function extDismiss(btn){
+  const toast=btn.closest('.ext-toast');
+  toast.classList.add('dismissing');
+  extPending=Math.max(0,extPending-1);
+  updateExtBadge();
+  setTimeout(()=>toast.remove(),300);
+}
+
+function extAdd(btn,company,role,loc,stip,src){
+  APPS.push({id:nextId++,company,role,loc,stip,src,status:'Saved',date:new Date().toISOString().slice(0,10),link:'',notes:'Captured by extension'});
+  btn.textContent='✓ Added!';btn.style.background='#639922';
+  setTimeout(()=>{if(btn.closest('.ext-toast'))extDismiss(btn.closest('.ext-toast').querySelector('.ext-ignore'));},900);
+  refresh();
+}
+
+function updateExtBadge(){
+  const badge=document.getElementById('ext-badge');
+  if(extPending>0){badge.textContent=extPending;badge.style.display='flex';}
+  else{badge.style.display='none';}
+}
+
+function triggerNextExt(){
+  showExtToast(EXT_QUEUE[extIdx%EXT_QUEUE.length]);
+  extIdx++;
+}
+
+setTimeout(triggerNextExt,2000);
+setInterval(triggerNextExt,10000);
+</script>
+
+<!-- Extension toast stack -->
+<div class="ext-stack" id="ext-stack"></div>
+
+<!-- Floating trigger button -->
+<button class="ext-trigger-btn" id="ext-trigger" onclick="triggerNextExt()" title="Simulate: extension found a listing">
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+    <rect x="2" y="2" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.6" fill="none"/>
+    <path d="M6 9h6M9 6v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </svg>
+  <span id="ext-badge" style="display:none;" class="ext-trigger-badge">0</span>
+</button>
+
+</body>
+</html>
